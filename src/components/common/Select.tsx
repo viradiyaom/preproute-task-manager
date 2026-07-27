@@ -27,7 +27,6 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
             id={selectId}
             className={cx("field-input appearance-none pr-10", error && "has-error", className)}
             aria-invalid={Boolean(error)}
-            defaultValue={rest.defaultValue ?? ""}
             {...rest}
           >
             {placeholder && (
