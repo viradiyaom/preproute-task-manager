@@ -13,27 +13,27 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     const inputId = id || rest.name;
 
     return (
-      <div className="form-group">
+      <div>
         {label && (
-          <label className="form-label" htmlFor={inputId}>
+          <label className="field-label" htmlFor={inputId}>
             {label}
-            {required && <span className="required">*</span>}
+            {required && <span className="text-danger-600 ml-0.5">*</span>}
           </label>
         )}
         <input
           ref={ref}
           id={inputId}
-          className={cx("form-input", error && "has-error", className)}
+          className={cx("field-input", error && "has-error", className)}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : undefined}
           {...rest}
         />
         {error && (
-          <span className="form-error" id={`${inputId}-error`}>
+          <p className="field-error" id={`${inputId}-error`}>
             {error}
-          </span>
+          </p>
         )}
-        {!error && hint && <span className="form-hint">{hint}</span>}
+        {!error && hint && <p className="field-hint">{hint}</p>}
       </div>
     );
   },

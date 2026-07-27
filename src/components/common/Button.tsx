@@ -4,6 +4,13 @@ import { cx } from "utils";
 type ButtonVariant = "primary" | "secondary" | "outline" | "danger-ghost";
 type ButtonSize = "md" | "sm";
 
+const variantClass: Record<ButtonVariant, string> = {
+  primary: "btn-primary",
+  secondary: "btn-secondary",
+  outline: "btn-outline",
+  "danger-ghost": "btn-danger-ghost",
+};
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -24,16 +31,20 @@ const Button = ({
 }: ButtonProps) => (
   <button
     className={cx(
-      "btn",
-      `btn--${variant}`,
-      size === "sm" && "btn--sm",
-      block && "btn--block",
+      variantClass[variant],
+      size === "sm" && "h-9 px-4 text-sm",
+      block && "w-full",
       className,
     )}
     disabled={disabled || isLoading}
     {...rest}
   >
-    {isLoading && <span className="spinner" aria-hidden="true" />}
+    {isLoading && (
+      <span
+        className="size-4 rounded-full border-2 border-current/30 border-t-current animate-spin"
+        aria-hidden="true"
+      />
+    )}
     {children}
   </button>
 );

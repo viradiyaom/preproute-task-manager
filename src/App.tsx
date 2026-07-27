@@ -1,6 +1,7 @@
 import { Provider } from "react-redux";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "components/auth/ProtectedRoute";
+import AppShell from "components/layout/AppShell";
 import Login from "screen/auth/Login";
 import Dashboard from "screen/dashboard/Dashboard";
 import CreateEditTest from "screen/test/CreateEditTest";
@@ -16,11 +17,13 @@ const App = () => (
         <Route path={ROUTES.LOGIN} element={<Login />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
-          <Route path={ROUTES.TEST_CREATE} element={<CreateEditTest />} />
-          <Route path={ROUTES.TEST_EDIT} element={<CreateEditTest />} />
-          <Route path={ROUTES.TEST_QUESTIONS} element={<AddQuestions />} />
-          <Route path={ROUTES.TEST_PREVIEW} element={<PreviewPublish />} />
+          <Route element={<AppShell />}>
+            <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
+            <Route path={ROUTES.TEST_CREATE} element={<CreateEditTest />} />
+            <Route path={ROUTES.TEST_EDIT} element={<CreateEditTest />} />
+            <Route path={ROUTES.TEST_QUESTIONS} element={<AddQuestions />} />
+            <Route path={ROUTES.TEST_PREVIEW} element={<PreviewPublish />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<Navigate to={ROUTES.DASHBOARD} replace />} />
