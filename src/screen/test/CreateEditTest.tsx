@@ -17,22 +17,15 @@ import {
 } from "config/apiCall";
 import { useAppDispatch, useAppSelector } from "store";
 import { createTest, fetchTestForEdit, updateTest } from "store/slices/testDraftSlice";
-import { DIFFICULTY_LEVELS, TEST_TYPES } from "utils/constants";
+import {
+  DIFFICULTY_LABELS,
+  DIFFICULTY_LEVELS,
+  TEST_TYPE_LABELS,
+  TEST_TYPES,
+} from "utils/constants";
 import { getErrorMessage } from "utils";
 import { buildRoute, ROUTES } from "utils/routes";
 import type { Subject, SubTopic, Topic } from "utils/types";
-
-const testTypeLabels: Record<(typeof TEST_TYPES)[number], string> = {
-  chapterwise: "Chapterwise",
-  pyq: "PYQ",
-  mock: "Mock Test",
-};
-
-const difficultyLabels: Record<(typeof DIFFICULTY_LEVELS)[number], string> = {
-  easy: "Easy",
-  medium: "Medium",
-  difficult: "Difficult",
-};
 
 const testSchema = z.object({
   name: z.string().min(1, "Test name is required"),
@@ -243,7 +236,7 @@ const CreateEditTest = () => {
                 : "text-ink-600 hover:text-ink-900"
             }`}
           >
-            {testTypeLabels[type]}
+            {TEST_TYPE_LABELS[type]}
           </button>
         ))}
       </div>
@@ -332,7 +325,7 @@ const CreateEditTest = () => {
                 {DIFFICULTY_LEVELS.map((level) => (
                   <Radio
                     key={level}
-                    label={difficultyLabels[level]}
+                    label={DIFFICULTY_LABELS[level]}
                     value={level}
                     checked={watch("difficulty") === level}
                     onChange={() => setValue("difficulty", level, { shouldDirty: true })}

@@ -135,6 +135,10 @@
   .badge-neutral {
     @apply badge bg-muted-bg text-ink-600;
   }
+
+  .badge-dark {
+    @apply badge bg-ink-900 text-white;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
