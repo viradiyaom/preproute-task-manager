@@ -1,0 +1,12 @@
+node_modules
+dist
+build
+stats.html
+
+.env
+.env.*
+
+*.log
+
+PROJECT_CONFIG_REACT.md
+PROJECT_STRUCTURE.md
