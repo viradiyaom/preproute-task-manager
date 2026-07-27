@@ -9,7 +9,7 @@ import Input from "components/common/Input";
 import MultiSelect from "components/common/MultiSelect";
 import Radio from "components/common/Radio";
 import Select from "components/common/Select";
-import Spinner from "components/common/Spinner";
+import Skeleton from "components/common/Skeleton";
 import {
   subjects as subjectsApi,
   subTopics as subTopicsApi,
@@ -45,6 +45,14 @@ const testSchema = z.object({
   correct_marks: z.number({ error: "Required" }),
   wrong_marks: z.number({ error: "Required" }),
   unattempt_marks: z.number({ error: "Required" }),
+  total_questions: z
+    .number({ error: "Number of questions is required" })
+    .int("Must be a whole number")
+    .positive("Must be at least 1"),
+  total_marks: z
+    .number({ error: "Total marks is required" })
+    .int("Must be a whole number")
+    .nonnegative("Must be 0 or more"),
 });
 
 type TestFormValues = z.infer<typeof testSchema>;
@@ -60,6 +68,8 @@ const defaultValues: TestFormValues = {
   correct_marks: 4,
   wrong_marks: -1,
   unattempt_marks: 0,
+  total_questions: 50,
+  total_marks: 200,
 };
 
 const CreateEditTest = () => {
@@ -116,6 +126,8 @@ const CreateEditTest = () => {
           correct_marks: test.correct_marks ?? 4,
           wrong_marks: test.wrong_marks ?? -1,
           unattempt_marks: test.unattempt_marks ?? 0,
+          total_questions: test.total_questions ?? 50,
+          total_marks: test.total_marks ?? 200,
         });
       })
       .catch((err) => setSubmitError(getErrorMessage(err)))
@@ -168,11 +180,10 @@ const CreateEditTest = () => {
   }, [selectedTopics]);
 
   const persist = (values: TestFormValues) => {
-    const payload = { ...values, total_questions: questionCount };
     setSubmitError(null);
     return isEditMode && testId
-      ? dispatch(updateTest({ id: testId, data: payload })).unwrap()
-      : dispatch(createTest(payload)).unwrap();
+      ? dispatch(updateTest({ id: testId, data: values })).unwrap()
+      : dispatch(createTest(values)).unwrap();
   };
 
   const handleSaveDraft = handleSubmit((values) => {
@@ -193,14 +204,26 @@ const CreateEditTest = () => {
 
   if (isPageLoading) {
     return (
-      <div className="flex justify-center py-24">
-        <Spinner size="lg" className="text-primary-500" />
+      <div>
+        <Skeleton className="mb-2 h-4 w-40" />
+        <Skeleton className="mb-6 h-7 w-48" />
+        <Skeleton className="mb-6 h-11 w-72 rounded-lg" />
+        <div className="card p-6">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index}>
+                <Skeleton className="mb-1.5 h-3.5 w-24" />
+                <Skeleton className="h-11 w-full rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div>
       <div className="mb-2 text-sm text-ink-500">
         Test Creation / <span className="text-ink-900">Create Test</span>
       </div>
@@ -346,11 +369,27 @@ const CreateEditTest = () => {
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Input
               label="No of Questions"
-              value={questionCount}
-              disabled
-              hint="Updates once you add questions"
+              type="number"
+              min={1}
+              required
+              placeholder="Ex: 50"
+              error={errors.total_questions?.message}
+              hint={
+                questionCount > 0
+                  ? `${questionCount} question${questionCount === 1 ? "" : "s"} added so far`
+                  : undefined
+              }
+              {...register("total_questions", { valueAsNumber: true })}
             />
-            <Input label="Total Marks" value={questionCount * watch("correct_marks")} disabled />
+            <Input
+              label="Total Marks"
+              type="number"
+              min={0}
+              required
+              placeholder="Ex: 250"
+              error={errors.total_marks?.message}
+              {...register("total_marks", { valueAsNumber: true })}
+            />
           </div>
 
           {submitError && (

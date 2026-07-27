@@ -4,6 +4,7 @@ export const ENV = {
 
 export const AUTH_TOKEN_KEY = "preproute_token";
 export const AUTH_USER_KEY = "preproute_user";
+export const SIDEBAR_COLLAPSED_KEY = "preproute_sidebar_collapsed";
 
 export const DIFFICULTY_LEVELS = ["easy", "medium", "difficult"] as const;
 

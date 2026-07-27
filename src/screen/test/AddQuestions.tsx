@@ -1,3 +1,4 @@
+import { Check, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Badge from "components/common/Badge";
@@ -7,7 +8,7 @@ import ConfirmDialog from "components/common/ConfirmDialog";
 import Input from "components/common/Input";
 import Radio from "components/common/Radio";
 import Select from "components/common/Select";
-import Spinner from "components/common/Spinner";
+import Skeleton from "components/common/Skeleton";
 import Textarea from "components/common/Textarea";
 import { subTopics as subTopicsApi, topics as topicsApi } from "config/apiCall";
 import { useAppDispatch, useAppSelector } from "store";
@@ -140,8 +141,12 @@ const AddQuestions = () => {
 
   if (isPageLoading) {
     return (
-      <div className="flex justify-center py-24">
-        <Spinner size="lg" className="text-primary-500" />
+      <div>
+        <Skeleton className="mb-6 h-16 w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
+          <Skeleton className="h-48 rounded-xl" />
+          <Skeleton className="h-96 rounded-xl" />
+        </div>
       </div>
     );
   }
@@ -151,7 +156,7 @@ const AddQuestions = () => {
   }
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <div className="mb-2 text-sm text-ink-500">
         Test Creation / Create Test / <span className="text-ink-900">Add Questions</span>
       </div>
@@ -187,8 +192,8 @@ const AddQuestions = () => {
                         : "text-ink-600 hover:bg-muted-bg",
                     )}
                   >
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-50 text-[10px] font-bold text-success-600">
-                      ✓
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-600">
+                      <Check className="size-3" strokeWidth={3} />
                     </span>
                     <span className="truncate">
                       {index + 1}. {question.question || "Untitled question"}
@@ -199,7 +204,7 @@ const AddQuestions = () => {
             </ul>
           )}
           <Button variant="outline" block className="mt-4" onClick={resetForm}>
-            + Add Another Question
+            <Plus className="size-4" strokeWidth={2.5} /> Add Another Question
           </Button>
         </Card>
 

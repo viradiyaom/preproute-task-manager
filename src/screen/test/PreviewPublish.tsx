@@ -1,10 +1,11 @@
+import { CircleCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Badge from "components/common/Badge";
 import Button from "components/common/Button";
 import Card from "components/common/Card";
 import ConfirmDialog from "components/common/ConfirmDialog";
-import Spinner from "components/common/Spinner";
+import Skeleton from "components/common/Skeleton";
 import { useAppDispatch, useAppSelector } from "store";
 import { fetchTestForEdit, publishTest } from "store/slices/testDraftSlice";
 import { getErrorMessage } from "utils";
@@ -61,8 +62,16 @@ const PreviewPublish = () => {
 
   if (isPageLoading) {
     return (
-      <div className="flex justify-center py-24">
-        <Spinner size="lg" className="text-primary-500" />
+      <div>
+        <Skeleton className="mb-2 h-4 w-56" />
+        <Skeleton className="mb-6 h-7 w-56" />
+        <Skeleton className="mb-6 h-40 w-full rounded-xl" />
+        <Skeleton className="mb-6 h-5 w-40" />
+        <div className="flex flex-col gap-4">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="h-32 w-full rounded-xl" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -74,7 +83,7 @@ const PreviewPublish = () => {
   const isLive = test.status === "live";
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div>
       <div className="mb-2 flex items-center justify-between">
         <div className="text-sm text-ink-500">
           Test Creation / Create Test / <span className="text-ink-900">Preview &amp; Publish</span>
@@ -85,7 +94,8 @@ const PreviewPublish = () => {
 
       {published && (
         <div className="mb-6 flex items-center gap-2 rounded-lg bg-success-50 px-4 py-3 text-sm font-medium text-success-600">
-          <span aria-hidden="true">✓</span> Test published successfully. Redirecting to dashboard…
+          <CircleCheck className="size-4" strokeWidth={2} /> Test published successfully.
+          Redirecting to dashboard…
         </div>
       )}
 

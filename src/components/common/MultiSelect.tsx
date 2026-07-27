@@ -1,3 +1,4 @@
+import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "utils";
 
@@ -87,22 +88,12 @@ const MultiSelect = ({
                 className="cursor-pointer text-primary-600/70 hover:text-primary-700"
                 aria-label={`Remove ${option.name}`}
               >
-                ×
+                <X className="size-3" strokeWidth={2.5} />
               </span>
             </span>
           ))
         )}
-        <svg
-          className="ml-auto size-4 shrink-0 text-ink-500"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <ChevronDown className="ml-auto size-4 shrink-0 text-ink-500" strokeWidth={2} />
       </button>
 
       {error && <p className="field-error">{error}</p>}
