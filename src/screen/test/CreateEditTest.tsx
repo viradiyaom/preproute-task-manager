@@ -41,10 +41,10 @@ const testSchema = z.object({
   topics: z.array(z.string()).min(1, "Select at least one topic"),
   sub_topics: z.array(z.string()),
   difficulty: z.enum(DIFFICULTY_LEVELS),
-  total_time: z.coerce.number().min(1, "Duration is required"),
-  correct_marks: z.coerce.number(),
-  wrong_marks: z.coerce.number(),
-  unattempt_marks: z.coerce.number(),
+  total_time: z.number({ error: "Duration is required" }).min(1, "Duration is required"),
+  correct_marks: z.number({ error: "Required" }),
+  wrong_marks: z.number({ error: "Required" }),
+  unattempt_marks: z.number({ error: "Required" }),
 });
 
 type TestFormValues = z.infer<typeof testSchema>;
@@ -298,7 +298,7 @@ const CreateEditTest = () => {
               required
               placeholder="Enter the time"
               error={errors.total_time?.message}
-              {...register("total_time")}
+              {...register("total_time", { valueAsNumber: true })}
             />
 
             <div>
@@ -322,18 +322,23 @@ const CreateEditTest = () => {
           <div>
             <p className="mb-3 text-sm font-medium text-ink-900">Marking Scheme</p>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-              <Input label="Wrong Answer" type="number" step={0.5} {...register("wrong_marks")} />
+              <Input
+                label="Wrong Answer"
+                type="number"
+                step={0.5}
+                {...register("wrong_marks", { valueAsNumber: true })}
+              />
               <Input
                 label="Unattempted"
                 type="number"
                 step={0.5}
-                {...register("unattempt_marks")}
+                {...register("unattempt_marks", { valueAsNumber: true })}
               />
               <Input
                 label="Correct Answer"
                 type="number"
                 step={0.5}
-                {...register("correct_marks")}
+                {...register("correct_marks", { valueAsNumber: true })}
               />
             </div>
           </div>
