@@ -1,16 +1,22 @@
 import { CircleCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-toastify";
 import Badge from "components/common/Badge";
 import Button from "components/common/Button";
 import Card from "components/common/Card";
 import ConfirmDialog from "components/common/ConfirmDialog";
 import Skeleton from "components/common/Skeleton";
+import {
+  questions as questionsApi,
+  subjects as subjectsApi,
+  tests as testsApi,
+} from "config/apiCall";
 import { useAppDispatch, useAppSelector } from "store";
-import { fetchTestForEdit, publishTest } from "store/slices/testDraftSlice";
-import { getErrorMessage } from "utils";
+import { setQuestions, setTest } from "store/slices/testDraftSlice";
+import { getNameById } from "utils";
 import { buildRoute, ROUTES } from "utils/routes";
-import type { CorrectOption } from "utils/types";
+import type { CorrectOption, Subject } from "utils/types";
 
 const optionLabels: Record<CorrectOption, string> = {
   option1: "A",
@@ -26,37 +32,55 @@ const PreviewPublish = () => {
   const { test, questions } = useAppSelector((state) => state.testDraft);
 
   const [isPageLoading, setIsPageLoading] = useState(true);
-  const [pageError, setPageError] = useState<string | null>(null);
+  const [hasPageError, setHasPageError] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
-  const [publishError, setPublishError] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
 
   useEffect(() => {
     if (!testId) return;
-    if (test?.id === testId && questions.length > 0) {
-      setIsPageLoading(false);
-      return;
-    }
-    dispatch(fetchTestForEdit(testId))
-      .unwrap()
-      .catch((err) => setPageError(getErrorMessage(err)))
+
+    testsApi
+      .getById(testId)
+      .then((response) => response.data.data)
+      .then((fetchedTest) => {
+        dispatch(setTest(fetchedTest));
+        const questionIds = fetchedTest.questions ?? [];
+        if (questionIds.length === 0) {
+          dispatch(setQuestions([]));
+          return;
+        }
+        return questionsApi
+          .fetchBulk(questionIds)
+          .then((response) => dispatch(setQuestions(response.data.data.reverse())));
+      })
+      .catch(() => setHasPageError(true))
       .finally(() => setIsPageLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [testId]);
 
+  useEffect(() => {
+    subjectsApi
+      .getAll()
+      .then((response) => setSubjects(response.data.data))
+      .catch(() => {});
+  }, []);
+
   const handlePublish = () => {
     if (!testId) return;
     setIsPublishing(true);
-    setPublishError(null);
-    dispatch(publishTest(testId))
-      .unwrap()
-      .then(() => {
+    testsApi
+      .publish(testId)
+      .then((response) => response.data.data)
+      .then((publishedTest) => {
+        dispatch(setTest(publishedTest));
+        toast.success("Test published successfully");
         setConfirmOpen(false);
         setPublished(true);
         setTimeout(() => navigate(ROUTES.DASHBOARD), 1800);
       })
-      .catch((err) => setPublishError(getErrorMessage(err) || (err as string)))
+      .catch(() => {})
       .finally(() => setIsPublishing(false));
   };
 
@@ -76,8 +100,8 @@ const PreviewPublish = () => {
     );
   }
 
-  if (pageError || !test || !testId) {
-    return <p className="field-error">{pageError || "Test not found."}</p>;
+  if (hasPageError || !test || !testId) {
+    return <p className="field-error">Test not found.</p>;
   }
 
   const isLive = test.status === "live";
@@ -104,7 +128,7 @@ const PreviewPublish = () => {
           <div>
             <h2 className="text-lg font-semibold text-ink-900">{test.name}</h2>
             <p className="mt-1 text-sm text-ink-500">
-              {test.subject} · {test.type} · {test.difficulty}
+              {getNameById(subjects, test.subject)} · {test.type} · {test.difficulty}
             </p>
           </div>
           <Button
@@ -182,8 +206,6 @@ const PreviewPublish = () => {
           </Card>
         ))}
       </div>
-
-      {publishError && <p className="field-error mt-4">{publishError}</p>}
 
       <div className="mt-8 flex justify-end gap-3 border-t border-border pt-6">
         <Button variant="outline" onClick={() => navigate(ROUTES.DASHBOARD)}>

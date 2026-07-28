@@ -1,14 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { z } from "zod";
 import Button from "components/common/Button";
 import Input from "components/common/Input";
 import Logo from "components/common/Logo";
-import LoginIllustration from "components/auth/LoginIllustration";
+import loginImage from "../../assets/login-image.png";
+import { auth as authApi } from "config/apiCall";
 import { useAuth } from "hooks/useAuth";
-import { login } from "store/slices/authSlice";
+import { setCredentials } from "store/slices/authSlice";
 import { useAppDispatch } from "store";
 import { ROUTES } from "utils/routes";
 
@@ -22,7 +24,8 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 const Login = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { isAuthenticated, status, error } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const {
     register,
@@ -41,16 +44,29 @@ const Login = () => {
   }
 
   const onSubmit = (values: LoginFormValues) => {
-    dispatch(login(values));
+    setIsLoggingIn(true);
+    authApi
+      .login(values)
+      .then((response) => response.data.data)
+      .then((data) => {
+        dispatch(setCredentials(data));
+        toast.success("Logged in successfully");
+      })
+      .catch(() => {})
+      .finally(() => setIsLoggingIn(false));
   };
 
   return (
-    <div className="flex min-h-screen bg-app-bg">
-      <div className="hidden flex-1 items-center justify-center p-12 md:flex">
-        <LoginIllustration className="w-full max-w-sm" />
+    <div className="flex min-h-screen flex-col bg-zinc-900 md:flex-row">
+      <div className="hidden flex-1 items-center justify-center bg-app-bg p-12 md:flex">
+        <img
+          src={loginImage}
+          alt="Illustration of a person at a desk"
+          className="w-full max-w-sm"
+        />
       </div>
 
-      <div className="flex flex-1 items-center justify-center p-6 sm:p-10">
+      <div className="flex flex-1 items-center justify-center bg-surface p-6 sm:p-14">
         <div className="w-full max-w-sm">
           <Logo className="mb-10" />
 
@@ -81,11 +97,7 @@ const Login = () => {
               Forgot password?
             </a>
 
-            {error && (
-              <p className="rounded-lg bg-danger-50 p-3 text-sm text-danger-600">{error}</p>
-            )}
-
-            <Button type="submit" block isLoading={status === "loading"}>
+            <Button type="submit" block isLoading={isLoggingIn}>
               Login
             </Button>
           </form>

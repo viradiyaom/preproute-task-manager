@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-toastify";
 import { z } from "zod";
 import Button from "components/common/Button";
 import Card from "components/common/Card";
@@ -9,21 +10,21 @@ import Input from "components/common/Input";
 import MultiSelect from "components/common/MultiSelect";
 import Radio from "components/common/Radio";
 import Select from "components/common/Select";
-import Skeleton from "components/common/Skeleton";
 import {
   subjects as subjectsApi,
   subTopics as subTopicsApi,
+  tests as testsApi,
   topics as topicsApi,
 } from "config/apiCall";
+import CreateEditTestSkeleton from "components/test/CreateEditTestSkeleton";
 import { useAppDispatch, useAppSelector } from "store";
-import { createTest, fetchTestForEdit, updateTest } from "store/slices/testDraftSlice";
+import { setTest } from "store/slices/testDraftSlice";
 import {
   DIFFICULTY_LABELS,
   DIFFICULTY_LEVELS,
   TEST_TYPE_LABELS,
   TEST_TYPES,
 } from "utils/constants";
-import { getErrorMessage } from "utils";
 import { buildRoute, ROUTES } from "utils/routes";
 import type { Subject, SubTopic, Topic } from "utils/types";
 
@@ -72,15 +73,14 @@ const CreateEditTest = () => {
   const dispatch = useAppDispatch();
   const questionCount = useAppSelector((state) => state.testDraft.questions.length);
 
+  const [isPageLoading, setIsPageLoading] = useState(isEditMode);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [isSavingNext, setIsSavingNext] = useState(false);
   const [subjectOptions, setSubjectOptions] = useState<Subject[]>([]);
   const [topicOptions, setTopicOptions] = useState<Topic[]>([]);
   const [subTopicOptions, setSubTopicOptions] = useState<SubTopic[]>([]);
   const [isTopicsLoading, setIsTopicsLoading] = useState(false);
   const [isSubTopicsLoading, setIsSubTopicsLoading] = useState(false);
-  const [isPageLoading, setIsPageLoading] = useState(isEditMode);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSavingDraft, setIsSavingDraft] = useState(false);
-  const [isSavingNext, setIsSavingNext] = useState(false);
 
   const {
     register,
@@ -95,25 +95,23 @@ const CreateEditTest = () => {
   const selectedSubject = watch("subject");
   const selectedTopics = watch("topics");
   const hasLoadedSubTopicsOnce = useRef(false);
-
-  useEffect(() => {
-    subjectsApi
-      .getAll()
-      .then((response) => setSubjectOptions(response.data.data))
-      .catch((err) => setSubmitError(getErrorMessage(err)));
-  }, []);
+  const isEditModeInitializing = useRef(false);
 
   useEffect(() => {
     if (!isEditMode || !testId) return;
-    dispatch(fetchTestForEdit(testId))
-      .unwrap()
-      .then(({ test }) => {
+    isEditModeInitializing.current = true;
+
+    testsApi
+      .getById(testId)
+      .then((response) => response.data.data)
+      .then((test) => {
+        dispatch(setTest(test));
         reset({
           name: test.name ?? "",
           type: test.type ?? "chapterwise",
-          subject: test.subject ?? "",
-          topics: test.topics ?? [],
-          sub_topics: test.sub_topics ?? [],
+          subject: "",
+          topics: [],
+          sub_topics: [],
           difficulty: test.difficulty ?? "medium",
           total_time: test.total_time ?? 60,
           correct_marks: test.correct_marks ?? 4,
@@ -122,13 +120,49 @@ const CreateEditTest = () => {
           total_questions: test.total_questions ?? 50,
           total_marks: test.total_marks ?? 200,
         });
+
+        return subjectsApi.getAll().then((response) => {
+          setSubjectOptions(response.data.data);
+          const subjectFound = response.data.data.find((item) => item.name === test.subject);
+          if (!subjectFound) return;
+          setValue("subject", subjectFound.id);
+
+          return topicsApi.getBySubject(subjectFound.id).then((response) => {
+            setTopicOptions(response.data.data);
+            const matchedTopicIds = response.data.data
+              .filter((item) => test.topics.includes(item.name))
+              .map((item) => item.id);
+            setValue("topics", matchedTopicIds);
+            if (matchedTopicIds.length === 0) return;
+
+            return subTopicsApi.getByTopics(matchedTopicIds).then((response) => {
+              setSubTopicOptions(response.data.data);
+              const matchedSubTopicIds = response.data.data
+                .filter((item) => test.sub_topics.includes(item.name))
+                .map((item) => item.id);
+              setValue("sub_topics", matchedSubTopicIds);
+            });
+          });
+        });
       })
-      .catch((err) => setSubmitError(getErrorMessage(err)))
-      .finally(() => setIsPageLoading(false));
+      .catch(() => {})
+      .finally(() => {
+        isEditModeInitializing.current = false;
+        setIsPageLoading(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditMode, testId]);
 
   useEffect(() => {
+    if (isEditMode) return;
+    subjectsApi
+      .getAll()
+      .then((response) => setSubjectOptions(response.data.data))
+      .catch(() => {});
+  }, [isEditMode]);
+
+  useEffect(() => {
+    if (isEditModeInitializing.current) return;
     if (!selectedSubject) {
       setTopicOptions([]);
       return;
@@ -137,7 +171,7 @@ const CreateEditTest = () => {
     topicsApi
       .getBySubject(selectedSubject)
       .then((response) => setTopicOptions(response.data.data))
-      .catch((err) => setSubmitError(getErrorMessage(err)))
+      .catch(() => {})
       .finally(() => setIsTopicsLoading(false));
 
     if (dirtyFields.subject) {
@@ -148,6 +182,7 @@ const CreateEditTest = () => {
   }, [selectedSubject]);
 
   useEffect(() => {
+    if (isEditModeInitializing.current) return;
     if (!selectedTopics || selectedTopics.length === 0) {
       setSubTopicOptions([]);
       return;
@@ -167,64 +202,56 @@ const CreateEditTest = () => {
         }
         hasLoadedSubTopicsOnce.current = true;
       })
-      .catch((err) => setSubmitError(getErrorMessage(err)))
+      .catch(() => {})
       .finally(() => setIsSubTopicsLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTopics]);
 
   const persist = (values: TestFormValues) => {
-    setSubmitError(null);
-    return isEditMode && testId
-      ? dispatch(updateTest({ id: testId, data: values })).unwrap()
-      : dispatch(createTest(values)).unwrap();
+    const request =
+      isEditMode && testId ? testsApi.update(testId, values) : testsApi.create(values);
+    return request
+      .then((response) => response.data.data)
+      .then((test) => {
+        dispatch(setTest(test));
+        return test;
+      });
   };
 
   const handleSaveDraft = handleSubmit((values) => {
     setIsSavingDraft(true);
     persist(values)
-      .then(() => navigate(ROUTES.DASHBOARD))
-      .catch((err) => setSubmitError(getErrorMessage(err) || (err as string)))
+      .then(() => {
+        toast.success("Test saved as draft");
+        navigate(ROUTES.DASHBOARD);
+      })
+      .catch(() => {})
       .finally(() => setIsSavingDraft(false));
   });
 
   const handleNext = handleSubmit((values) => {
     setIsSavingNext(true);
     persist(values)
-      .then((test) => navigate(buildRoute(ROUTES.TEST_QUESTIONS, { testId: test.id })))
-      .catch((err) => setSubmitError(getErrorMessage(err) || (err as string)))
+      .then((test) => {
+        toast.success("Test details saved");
+        navigate(buildRoute(ROUTES.TEST_QUESTIONS, { testId: test.id }));
+      })
+      .catch(() => {})
       .finally(() => setIsSavingNext(false));
   });
 
   if (isPageLoading) {
-    return (
-      <div>
-        <Skeleton className="mb-2 h-4 w-40" />
-        <Skeleton className="mb-6 h-7 w-48" />
-        <Skeleton className="mb-6 h-11 w-72 rounded-lg" />
-        <div className="card p-6">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index}>
-                <Skeleton className="mb-1.5 h-3.5 w-24" />
-                <Skeleton className="h-11 w-full rounded-lg" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+    return <CreateEditTestSkeleton />;
   }
 
   return (
     <div>
       <div className="mb-2 text-sm text-ink-500">
-        Test Creation / <span className="text-ink-900">Create Test</span>
+        Test Creation / {isEditMode ? "Update" : "Create"} Test /
+        <span className="text-ink-900"> {TEST_TYPE_LABELS[watch("type")]}</span>
       </div>
-      <h1 className="mb-6 text-xl font-semibold text-ink-900">
-        {isEditMode ? "Edit Test" : "Create Test"}
-      </h1>
 
-      <div className="mb-6 inline-flex rounded-lg bg-muted-bg p-1">
+      <div className="mb-4 mt-2 inline-flex rounded-lg bg-muted-bg p-1">
         {TEST_TYPES.map((type) => (
           <button
             key={type}
@@ -335,7 +362,7 @@ const CreateEditTest = () => {
             </div>
           </div>
 
-          <div>
+          <div className="border-t border-border pt-6">
             <p className="mb-3 text-sm font-medium text-ink-900">Marking Scheme</p>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
               <Input
@@ -385,10 +412,6 @@ const CreateEditTest = () => {
             />
           </div>
 
-          {submitError && (
-            <p className="rounded-lg bg-danger-50 p-3 text-sm text-danger-600">{submitError}</p>
-          )}
-
           <div className="flex justify-end gap-3 border-t border-border pt-6">
             <Button
               type="button"
@@ -398,22 +421,24 @@ const CreateEditTest = () => {
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleSaveDraft}
-              isLoading={isSavingDraft}
-              disabled={isSavingNext}
-            >
-              Save as Draft
-            </Button>
+            {!isEditMode && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleSaveDraft}
+                isLoading={isSavingDraft}
+                disabled={isSavingNext}
+              >
+                Save as Draft
+              </Button>
+            )}
             <Button
               type="button"
               onClick={handleNext}
               isLoading={isSavingNext}
               disabled={isSavingDraft}
             >
-              Next: Add Questions
+              Next: {isEditMode ? "Update" : "Add"} Questions
             </Button>
           </div>
         </form>

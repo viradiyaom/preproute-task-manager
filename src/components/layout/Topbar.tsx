@@ -1,17 +1,19 @@
 import { Bell, ChevronDown, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ConfirmDialog from "components/common/ConfirmDialog";
+import Logo from "components/common/Logo";
 import { useAuth } from "hooks/useAuth";
 import { useAppDispatch } from "store";
 import { logout } from "store/slices/authSlice";
 import { ROUTES } from "utils/routes";
-import Logo from "components/common/Logo";
 
 const Topbar = () => {
   const { user } = useAuth();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const displayName = (user?.name as string) || (user?.userId as string) || "Admin";
 
@@ -28,6 +30,11 @@ const Topbar = () => {
   const handleLogout = () => {
     dispatch(logout());
     navigate(ROUTES.LOGIN, { replace: true });
+  };
+
+  const handleLogoutClick = () => {
+    setMenuOpen(false);
+    setConfirmOpen(true);
   };
 
   return (
@@ -68,7 +75,7 @@ const Topbar = () => {
             >
               <button
                 role="menuitem"
-                onClick={handleLogout}
+                onClick={handleLogoutClick}
                 className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-danger-600 hover:bg-danger-50"
               >
                 <LogOut className="size-4" strokeWidth={2} />
@@ -78,6 +85,16 @@ const Topbar = () => {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Log out?"
+        description="You'll need to log in again to access your account."
+        confirmLabel="Log out"
+        tone="danger"
+        onConfirm={handleLogout}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </header>
   );
 };

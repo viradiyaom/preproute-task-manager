@@ -44,7 +44,7 @@ const ConfirmDialog = ({
           Cancel
         </Button>
         <Button
-          variant={tone === "danger" ? "primary" : "primary"}
+          variant="primary"
           className={tone === "danger" ? "bg-danger-600 hover:bg-danger-600/90" : undefined}
           onClick={onConfirm}
           isLoading={isLoading}

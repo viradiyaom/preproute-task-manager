@@ -4,12 +4,14 @@ import {
   ChevronRight,
   Clock,
   ListChecks,
+  Lock,
   Plus,
   SquarePen,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-toastify";
 import Badge from "components/common/Badge";
 import Button from "components/common/Button";
 import Card from "components/common/Card";
@@ -17,15 +19,21 @@ import ConfirmDialog from "components/common/ConfirmDialog";
 import Input from "components/common/Input";
 import Radio from "components/common/Radio";
 import Select from "components/common/Select";
-import Skeleton from "components/common/Skeleton";
 import Textarea from "components/common/Textarea";
-import { subTopics as subTopicsApi, topics as topicsApi } from "config/apiCall";
+import {
+  questions as questionsApi,
+  subjects as subjectsApi,
+  subTopics as subTopicsApi,
+  tests as testsApi,
+  topics as topicsApi,
+} from "config/apiCall";
+import AddQuestionsSkeleton from "components/test/AddQuestionsSkeleton";
 import { useAppDispatch, useAppSelector } from "store";
 import {
   addDraftQuestion,
-  fetchTestForEdit,
   removeDraftQuestion,
-  saveQuestions,
+  setQuestions,
+  setTest,
   updateDraftQuestion,
 } from "store/slices/testDraftSlice";
 import {
@@ -34,9 +42,9 @@ import {
   DIFFICULTY_LEVELS,
   TEST_TYPE_LABELS,
 } from "utils/constants";
-import { cx, getErrorMessage } from "utils";
+import { cx, getNameById } from "utils";
 import { buildRoute, ROUTES } from "utils/routes";
-import type { CorrectOption, Question, SubTopic, Topic } from "utils/types";
+import type { CorrectOption, Question, Subject, SubTopic, Topic } from "utils/types";
 
 const emptyQuestion: Question = {
   type: "mcq",
@@ -61,8 +69,10 @@ const AddQuestions = () => {
   const dispatch = useAppDispatch();
   const { test, questions } = useAppSelector((state) => state.testDraft);
 
-  const [isPageLoading, setIsPageLoading] = useState(true);
-  const [pageError, setPageError] = useState<string | null>(null);
+  const [isTestLoading, setIsTestLoading] = useState(true);
+  const [isNamesLoading, setIsNamesLoading] = useState(true);
+  const [hasPageError, setHasPageError] = useState(false);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [topicOptions, setTopicOptions] = useState<Topic[]>([]);
   const [subTopicOptions, setSubTopicOptions] = useState<SubTopic[]>([]);
 
@@ -71,33 +81,62 @@ const AddQuestions = () => {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const isPageLoading = isTestLoading || isNamesLoading;
 
   useEffect(() => {
     if (!testId) return;
-    if (test?.id === testId) {
-      setIsPageLoading(false);
-      return;
-    }
-    dispatch(fetchTestForEdit(testId))
-      .unwrap()
-      .catch((err) => setPageError(getErrorMessage(err)))
-      .finally(() => setIsPageLoading(false));
-  }, [testId, test?.id, dispatch]);
+
+    testsApi
+      .getById(testId)
+      .then((response) => response.data.data)
+      .then((fetchedTest) => {
+        dispatch(setTest(fetchedTest));
+        const questionIds = fetchedTest.questions ?? [];
+        if (questionIds.length === 0) {
+          dispatch(setQuestions([]));
+          return;
+        }
+        return questionsApi
+          .fetchBulk(questionIds)
+          .then((response) => dispatch(setQuestions(response.data.data)));
+      })
+      .catch(() => setHasPageError(true))
+      .finally(() => setIsTestLoading(false));
+  }, [testId, dispatch]);
 
   useEffect(() => {
-    if (!test?.subject || !test.topics?.length) return;
-    topicsApi
-      .getBySubject(test.subject)
-      .then((response) =>
-        setTopicOptions(response.data.data.filter((topic) => test.topics?.includes(topic.id))),
-      )
-      .catch(() => undefined);
-    subTopicsApi
-      .getByTopics(test.topics)
-      .then((response) => setSubTopicOptions(response.data.data))
-      .catch(() => undefined);
-  }, [test?.subject, test?.topics]);
+    if (!test?.subject) {
+      setIsNamesLoading(false);
+      return;
+    }
+    setIsNamesLoading(true);
+    subjectsApi
+      .getAll()
+      .then((response) => {
+        setSubjects(response.data.data);
+        const subjectFound = response.data.data.find((item) => item.name === test.subject);
+        if (!subjectFound || !test.topics || test.topics.length === 0) return;
+
+        return topicsApi.getBySubject(subjectFound.id).then((response) => {
+          const matchedTopics = response.data.data.filter((topic) =>
+            test.topics?.includes(topic.name),
+          );
+          setTopicOptions(matchedTopics);
+          const topicIds = matchedTopics.map((topic) => topic.id);
+          if (topicIds.length === 0) return;
+
+          return subTopicsApi.getByTopics(topicIds).then((response) => {
+            const matchedSubTopics = response.data.data.filter((subTopic) =>
+              test.sub_topics?.includes(subTopic.name),
+            );
+            setSubTopicOptions(matchedSubTopics);
+          });
+        });
+      })
+      .catch(() => {})
+      .finally(() => setIsNamesLoading(false));
+  }, [test?.subject, test?.topics, test?.sub_topics]);
 
   const validate = (question: Question) => {
     const nextErrors: Record<string, string> = {};
@@ -126,6 +165,7 @@ const AddQuestions = () => {
   };
 
   const handleEdit = (index: number) => {
+    if (questions[index]?.id) return;
     setDraft(questions[index]);
     setEditingIndex(index);
     setFormErrors({});
@@ -141,42 +181,59 @@ const AddQuestions = () => {
   const handleSaveContinue = () => {
     if (!testId) return;
     if (questions.length === 0) {
-      setSaveError("Add at least one question before continuing.");
+      toast.error("Add at least one question before continuing.");
       return;
     }
     setIsSaving(true);
-    setSaveError(null);
-    dispatch(saveQuestions({ testId, questions }))
-      .unwrap()
-      .then(() => navigate(buildRoute(ROUTES.TEST_PREVIEW, { testId })))
-      .catch((err) => setSaveError(getErrorMessage(err) || (err as string)))
+    questionsApi
+      .bulkCreate(
+        questions
+          .filter((i) => !i.id)
+          .map((q) => ({
+            type: q.type,
+            question: q.question,
+            option1: q.option1,
+            option2: q.option2,
+            option3: q.option3,
+            option4: q.option4,
+            correct_option: q.correct_option,
+            explanation: q.explanation || undefined,
+            difficulty: q.difficulty || undefined,
+            topic: q.topic || undefined,
+            sub_topic: q.sub_topic || undefined,
+            media_url: q.media_url || undefined,
+            test_id: testId,
+            subject: test?.subject,
+          })),
+      )
+      .then((response) => response.data.data)
+      .then((saved) => {
+        dispatch(setQuestions(saved));
+        toast.success("Questions saved");
+        navigate(buildRoute(ROUTES.TEST_PREVIEW, { testId }));
+      })
+      .catch(() => {})
       .finally(() => setIsSaving(false));
   };
 
+  const topicNames = test?.topics;
+  const subTopicNames = test?.sub_topics;
+  const totalSlots = useMemo(
+    () => test?.total_questions ?? questions.length,
+    [test?.total_questions, questions.length],
+  );
+  const activeSlot = useMemo(
+    () => editingIndex ?? questions.length,
+    [editingIndex, questions.length],
+  );
+
   if (isPageLoading) {
-    return (
-      <div>
-        <Skeleton className="mb-6 h-40 w-full rounded-xl" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
-          <Skeleton className="h-64 rounded-xl" />
-          <Skeleton className="h-96 rounded-xl" />
-        </div>
-      </div>
-    );
+    return <AddQuestionsSkeleton />;
   }
 
-  if (pageError || !test) {
-    return <p className="field-error">{pageError || "Test not found."}</p>;
+  if (hasPageError || !test) {
+    return <p className="field-error">Test not found.</p>;
   }
-
-  const topicNames = test.topics?.map(
-    (id) => topicOptions.find((topic) => topic.id === id)?.name ?? id,
-  );
-  const subTopicNames = test.sub_topics?.map(
-    (id) => subTopicOptions.find((subTopic) => subTopic.id === id)?.name ?? id,
-  );
-  const totalSlots = test.total_questions ?? questions.length;
-  const activeSlot = editingIndex ?? questions.length;
 
   return (
     <div>
@@ -214,7 +271,7 @@ const AddQuestions = () => {
         <dl className="flex flex-col gap-2.5 text-sm">
           <div className="flex gap-2">
             <dt className="w-24 shrink-0 text-ink-500">Subject</dt>
-            <dd className="text-ink-900">: {test.subject}</dd>
+            <dd className="text-ink-900">: {getNameById(subjects, test.subject)}</dd>
           </div>
           {Boolean(topicNames?.length) && (
             <div className="flex gap-2">
@@ -275,8 +332,9 @@ const AddQuestions = () => {
           <ul className="flex max-h-[420px] flex-col gap-1.5 overflow-y-auto">
             {Array.from({ length: totalSlots }).map((_, index) => {
               const isAdded = index < questions.length;
+              const isSaved = Boolean(questions[index]?.id);
               const isActive = index === activeSlot;
-              const isClickable = isAdded || index === questions.length;
+              const isClickable = (isAdded && !isSaved) || index === questions.length;
 
               return (
                 <li key={index}>
@@ -285,7 +343,9 @@ const AddQuestions = () => {
                     onClick={() => (isAdded ? handleEdit(index) : resetForm())}
                     className={cx(
                       "flex w-full items-center gap-2 rounded-full px-3 py-2 text-left text-sm font-medium transition-colors duration-150 ease-out",
-                      isAdded && !isActive && "bg-success-600 text-white hover:bg-success-600/90",
+                      isAdded && !isActive && "bg-success-600 text-white",
+                      isAdded && !isActive && !isSaved && "hover:bg-success-600/90",
+                      isAdded && isSaved && "cursor-default",
                       isActive && "border border-primary-500 text-primary-600",
                       !isAdded && !isActive && "cursor-not-allowed text-ink-400",
                     )}
@@ -298,10 +358,14 @@ const AddQuestions = () => {
                       <span className="size-4 shrink-0 rounded-full border border-current" />
                     )}
                     <span className="truncate">Question {index + 1}</span>
-                    <ChevronRight
-                      className="ml-auto size-3.5 shrink-0 opacity-60"
-                      strokeWidth={2}
-                    />
+                    {isSaved ? (
+                      <Lock className="ml-auto size-3.5 shrink-0 opacity-60" strokeWidth={2} />
+                    ) : (
+                      <ChevronRight
+                        className="ml-auto size-3.5 shrink-0 opacity-60"
+                        strokeWidth={2}
+                      />
+                    )}
                   </button>
                 </li>
               );
@@ -441,8 +505,6 @@ const AddQuestions = () => {
           </div>
         </div>
       </div>
-
-      {saveError && <p className="field-error mt-4">{saveError}</p>}
 
       <ConfirmDialog
         open={deleteIndex !== null}

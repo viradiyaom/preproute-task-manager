@@ -1,4 +1,5 @@
 import axios from "axios";
+import { toast } from "react-toastify";
 import { AUTH_TOKEN_KEY, AUTH_USER_KEY, ENV } from "utils/constants";
 import { ROUTES } from "utils/routes";
 
@@ -27,6 +28,20 @@ api.interceptors.response.use(
         window.location.href = ROUTES.LOGIN;
       }
     }
+
+    error.message = "Something went wrong. Please try again.";
+
+    const data = error?.response?.data;
+    if (data?.errors?.length > 0) {
+      error.message = data.errors
+        .map((i: { msg?: string }) => i?.msg)
+        .join(", ")
+        .trim();
+    } else if (data?.message) {
+      error.message = data.message;
+    }
+
+    toast.error(error.message);
     return Promise.reject(error);
   },
 );

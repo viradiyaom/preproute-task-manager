@@ -54,6 +54,7 @@ export interface Test {
   status: TestStatus;
   questions?: string[];
   created_at?: string;
+  updated_at?: string;
 }
 
 export type CorrectOption = "option1" | "option2" | "option3" | "option4";
@@ -69,6 +70,7 @@ export interface Question {
   correct_option: CorrectOption;
   explanation?: string;
   difficulty?: Difficulty;
+  subject?: string;
   topic?: string;
   sub_topic?: string;
   media_url?: string;
