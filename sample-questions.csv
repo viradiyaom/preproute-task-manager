@@ -1,0 +1,6 @@
+question,option1,option2,option3,option4,correct_option,explanation,difficulty,media_url
+What is the capital of France?,Paris,London,Berlin,Madrid,option1,Paris has been the capital of France since 987 AD.,easy,
+Which planet is known as the Red Planet?,Earth,Mars,Jupiter,Venus,option2,Mars appears red due to iron oxide on its surface.,easy,
+What is the time complexity of binary search?,O(n),O(log n),O(n^2),O(1),option2,Binary search halves the search space each step.,medium,
+Who wrote 'Romeo and Juliet'?,Charles Dickens,Mark Twain,William Shakespeare,Jane Austen,option3,Shakespeare wrote the play around 1595.,easy,
+Which data structure uses FIFO order?,Stack,Queue,Tree,Graph,option2,Queue follows First-In-First-Out ordering.,medium,

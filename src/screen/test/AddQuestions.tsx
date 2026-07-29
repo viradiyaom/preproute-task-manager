@@ -5,11 +5,11 @@ import {
   Clock,
   ListChecks,
   Lock,
-  Plus,
   SquarePen,
   Trash2,
+  Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import Badge from "components/common/Badge";
@@ -18,8 +18,8 @@ import Card from "components/common/Card";
 import ConfirmDialog from "components/common/ConfirmDialog";
 import Input from "components/common/Input";
 import Radio from "components/common/Radio";
+import RichTextEditor from "components/common/RichTextEditor";
 import Select from "components/common/Select";
-import Textarea from "components/common/Textarea";
 import {
   questions as questionsApi,
   subjects as subjectsApi,
@@ -27,7 +27,6 @@ import {
   tests as testsApi,
   topics as topicsApi,
 } from "config/apiCall";
-import AddQuestionsSkeleton from "components/test/AddQuestionsSkeleton";
 import { useAppDispatch, useAppSelector } from "store";
 import {
   addDraftQuestion,
@@ -63,14 +62,90 @@ const emptyQuestion: Question = {
 
 const optionKeys: CorrectOption[] = ["option1", "option2", "option3", "option4"];
 
+const parseCsvLine = (line: string): string[] => {
+  const cells: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (inQuotes) {
+      if (char === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (char === '"') {
+        inQuotes = false;
+      } else {
+        current += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === ",") {
+      cells.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current);
+  return cells;
+};
+
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const parseQuestionsCsv = (text: string): Question[] => {
+  const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  if (lines.length < 2) return [];
+
+  const headers = parseCsvLine(lines[0]).map((header) => header.trim().toLowerCase());
+  const rows = lines.slice(1).map(parseCsvLine);
+
+  return rows
+    .map((row) => {
+      const record: Record<string, string> = {};
+      headers.forEach((header, index) => {
+        record[header] = (row[index] ?? "").trim();
+      });
+
+      const correctOption = optionKeys.includes(record.correct_option as CorrectOption)
+        ? (record.correct_option as CorrectOption)
+        : "option1";
+
+      const question: Question = {
+        type: "mcq",
+        question: record.question ? `<p>${escapeHtml(record.question)}</p>` : "",
+        option1: record.option1 ?? "",
+        option2: record.option2 ?? "",
+        option3: record.option3 ?? "",
+        option4: record.option4 ?? "",
+        correct_option: correctOption,
+        explanation: record.explanation ? `<p>${escapeHtml(record.explanation)}</p>` : "",
+        difficulty: (record.difficulty || undefined) as Question["difficulty"],
+        topic: undefined,
+        sub_topic: undefined,
+        media_url: record.media_url ?? "",
+      };
+      return question;
+    })
+    .filter(
+      (question) => question.question.trim() && optionKeys.every((key) => question[key]?.trim()),
+    );
+};
+
 const AddQuestions = () => {
   const { testId } = useParams<{ testId: string }>();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { test, questions } = useAppSelector((state) => state.testDraft);
 
-  const [isTestLoading, setIsTestLoading] = useState(true);
-  const [isNamesLoading, setIsNamesLoading] = useState(true);
+  const [, setIsTestLoading] = useState(true);
+  const [, setIsNamesLoading] = useState(true);
   const [hasPageError, setHasPageError] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [topicOptions, setTopicOptions] = useState<Topic[]>([]);
@@ -81,8 +156,8 @@ const AddQuestions = () => {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-
-  const isPageLoading = isTestLoading || isNamesLoading;
+  const [formVersion, setFormVersion] = useState(0);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!testId) return;
@@ -140,7 +215,8 @@ const AddQuestions = () => {
 
   const validate = (question: Question) => {
     const nextErrors: Record<string, string> = {};
-    if (!question.question.trim()) nextErrors.question = "Question text is required";
+    const questionText = question.question.replace(/<[^>]*>/g, "").trim();
+    if (!questionText) nextErrors.question = "Question text is required";
     optionKeys.forEach((key) => {
       if (!question[key]?.trim()) nextErrors[key] = "Required";
     });
@@ -152,6 +228,7 @@ const AddQuestions = () => {
     setDraft(emptyQuestion);
     setEditingIndex(null);
     setFormErrors({});
+    setFormVersion((version) => version + 1);
   };
 
   const handleAddOrUpdate = () => {
@@ -169,6 +246,25 @@ const AddQuestions = () => {
     setDraft(questions[index]);
     setEditingIndex(index);
     setFormErrors({});
+    setFormVersion((version) => version + 1);
+  };
+
+  const handleCsvImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    file.text().then((text) => {
+      const imported = parseQuestionsCsv(text);
+      if (imported.length === 0) {
+        toast.error("No valid questions found in CSV.");
+        return;
+      }
+      imported.forEach((question) => dispatch(addDraftQuestion(question)));
+      toast.success(
+        `Imported ${imported.length} question${imported.length > 1 ? "s" : ""} from CSV`,
+      );
+    });
   };
 
   const handleDeleteConfirm = () => {
@@ -226,10 +322,6 @@ const AddQuestions = () => {
     () => editingIndex ?? questions.length,
     [editingIndex, questions.length],
   );
-
-  if (isPageLoading) {
-    return <AddQuestionsSkeleton />;
-  }
 
   if (hasPageError || !test) {
     return <p className="field-error">Test not found.</p>;
@@ -329,6 +421,22 @@ const AddQuestions = () => {
           </div>
           <p className="mb-3 text-xs text-ink-500">Total Questions · {totalSlots}</p>
 
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv"
+            className="hidden"
+            onChange={handleCsvImport}
+          />
+          <Button
+            variant="outline"
+            block
+            className="mb-3"
+            onClick={() => csvInputRef.current?.click()}
+          >
+            <Upload className="size-4" strokeWidth={2} /> Import from CSV
+          </Button>
+
           <ul className="flex max-h-[420px] flex-col gap-1.5 overflow-y-auto">
             {Array.from({ length: totalSlots }).map((_, index) => {
               const isAdded = index < questions.length;
@@ -371,10 +479,6 @@ const AddQuestions = () => {
               );
             })}
           </ul>
-
-          <Button variant="outline" block className="mt-4" onClick={resetForm}>
-            <Plus className="size-4" strokeWidth={2.5} /> Add Another Question
-          </Button>
         </Card>
 
         <div className="card">
@@ -393,13 +497,14 @@ const AddQuestions = () => {
           </div>
 
           <div className="flex flex-col gap-5 p-6">
-            <Textarea
+            <RichTextEditor
+              key={`question-${formVersion}`}
               label="Question text"
               required
-              placeholder="Type the question here"
+              placeholder="Type here"
               value={draft.question}
               error={formErrors.question}
-              onChange={(event) => setDraft({ ...draft, question: event.target.value })}
+              onChange={(html) => setDraft({ ...draft, question: html })}
             />
 
             <div>
@@ -430,11 +535,12 @@ const AddQuestions = () => {
               <p className="field-hint mt-2">Select the radio button next to the correct option.</p>
             </div>
 
-            <Textarea
+            <RichTextEditor
+              key={`explanation-${formVersion}`}
               label="Explanation"
               placeholder="Explain the answer (optional)"
-              value={draft.explanation}
-              onChange={(event) => setDraft({ ...draft, explanation: event.target.value })}
+              value={draft.explanation ?? ""}
+              onChange={(html) => setDraft({ ...draft, explanation: html })}
             />
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">

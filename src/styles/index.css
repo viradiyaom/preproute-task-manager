@@ -139,6 +139,53 @@
   .badge-dark {
     @apply badge bg-ink-900 text-white;
   }
+
+  .rich-text-editor {
+    @apply rounded-lg border border-border overflow-hidden transition-shadow duration-150 ease-out
+      focus-within:border-primary-500 focus-within:ring-3 focus-within:ring-primary-100;
+  }
+
+  .rich-text-editor.has-error {
+    @apply border-danger-600 focus-within:border-danger-600 focus-within:ring-danger-50;
+  }
+
+  .rich-text-editor .ql-toolbar {
+    @apply border-0 border-b border-border bg-muted-bg;
+  }
+
+  .rich-text-editor .ql-container {
+    @apply border-0 font-sans text-sm text-ink-900;
+  }
+
+  .rich-text-editor .ql-editor {
+    @apply min-h-[220px];
+  }
+
+  .prose-question {
+    @apply text-sm text-ink-900;
+  }
+
+  .prose-question p {
+    @apply m-0;
+  }
+
+  .prose-question ul,
+  .prose-question ol {
+    @apply pl-5;
+    list-style: revert;
+  }
+
+  .prose-question li {
+    display: list-item;
+  }
+
+  .prose-question blockquote {
+    @apply border-l-2 border-border pl-3 text-ink-600;
+  }
+
+  .prose-question img {
+    @apply max-w-full rounded-md;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

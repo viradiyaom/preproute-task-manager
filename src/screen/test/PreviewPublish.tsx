@@ -57,8 +57,7 @@ const PreviewPublish = () => {
       })
       .catch(() => setHasPageError(true))
       .finally(() => setIsPageLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [testId]);
+  }, [testId, dispatch]);
 
   useEffect(() => {
     subjectsApi
@@ -177,11 +176,22 @@ const PreviewPublish = () => {
         {questions.map((question, index) => (
           <Card key={question.id ?? index} className="p-5">
             <div className="mb-3 flex items-start justify-between gap-3">
-              <p className="text-sm font-medium text-ink-900">
-                {index + 1}. {question.question}
-              </p>
+              <div className="flex gap-1 text-sm font-medium text-ink-900">
+                <span>{index + 1}.</span>
+                <div
+                  className="prose-question"
+                  dangerouslySetInnerHTML={{ __html: question.question }}
+                />
+              </div>
               {question.difficulty && <Badge variant="neutral">{question.difficulty}</Badge>}
             </div>
+            {question.media_url && (
+              <img
+                src={question.media_url}
+                alt={`Question ${index + 1} media`}
+                className="mb-3 max-h-64 rounded-lg border border-border object-contain"
+              />
+            )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {(["option1", "option2", "option3", "option4"] as CorrectOption[]).map((key) => (
                 <div
@@ -198,10 +208,13 @@ const PreviewPublish = () => {
               ))}
             </div>
             {question.explanation && (
-              <p className="mt-3 text-sm text-ink-500">
-                <span className="font-medium text-ink-900">Explanation: </span>
-                {question.explanation}
-              </p>
+              <div className="mt-3 flex gap-1 text-sm text-ink-500">
+                <span className="shrink-0 font-medium text-ink-900">Explanation:</span>
+                <div
+                  className="prose-question text-ink-500"
+                  dangerouslySetInnerHTML={{ __html: question.explanation }}
+                />
+              </div>
             )}
           </Card>
         ))}
